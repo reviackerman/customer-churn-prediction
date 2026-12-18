@@ -8,6 +8,7 @@ import pandas as pd
 
 from train_model import (
     ALL_FEATURES,
+    DECISION_THRESHOLD,
     METRICS_PATH,
     MODEL_PATH,
     train_and_evaluate,
@@ -156,6 +157,11 @@ def main(page: ft.Page) -> None:
     )
     prob_text = ft.Text("Xác suất Churn: --%", size=16, weight=ft.FontWeight.W_600)
     stay_text = ft.Text("Xác suất Ở lại: --%", size=14, color=ft.Colors.GREY_700)
+    threshold_text = ft.Text(
+        f"Ngưỡng quyết định cố định: {DECISION_THRESHOLD:.2f}",
+        size=12,
+        color=ft.Colors.GREY_600,
+    )
     prob_bar = ft.ProgressBar(value=0.0, bar_height=12, border_radius=6)
     factors_col = ft.Column(spacing=6)
     error_text = ft.Text("", color=ft.Colors.RED_600, size=13, visible=False)
@@ -187,7 +193,7 @@ def main(page: ft.Page) -> None:
 
         df_input = pd.DataFrame([sample], columns=ALL_FEATURES)
         prob_churn = float(state["model"].predict_proba(df_input)[0][1])
-        pred_label = int(state["model"].predict(df_input)[0])
+        pred_label = 1 if prob_churn >= DECISION_THRESHOLD else 0
         prob_stay = 1.0 - prob_churn
 
         if pred_label == 1:
@@ -337,7 +343,7 @@ def main(page: ft.Page) -> None:
                 result_badge,
                 ft.Column(
                     spacing=6,
-                    controls=[prob_text, prob_bar, stay_text],
+                    controls=[prob_text, prob_bar, stay_text, threshold_text],
                 ),
                 ft.Divider(height=1),
                 ft.Text("Nhận xét yếu tố chính", size=14, weight=ft.FontWeight.W_600),
@@ -383,8 +389,12 @@ def main(page: ft.Page) -> None:
         sp = m["splits"]
         val_m = m["metrics"]["validation"]
         test_m = m["metrics"]["test"]
+        cv_m = m["cv_train_val"]
+        cv_mean = cv_m["mean"]
+        cv_std = cv_m["std"]
         cm_test = test_m["confusion_matrix"]
         best_p = m["best_params"]
+        threshold = m.get("decision_threshold", DECISION_THRESHOLD)
 
         metrics_table = ft.DataTable(
             border=ft.Border.all(1, ft.Colors.GREY_200),
@@ -393,6 +403,12 @@ def main(page: ft.Page) -> None:
             columns=[
                 ft.DataColumn(ft.Text("Chỉ số (Metric)", weight=ft.FontWeight.BOLD)),
                 ft.DataColumn(ft.Text("Validation (10%)", weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(
+                    ft.Text(
+                        f"5-Fold CV (Train+Val: {cv_m['total_samples']:,})",
+                        weight=ft.FontWeight.BOLD,
+                    )
+                ),
                 ft.DataColumn(ft.Text("Test (10%)", weight=ft.FontWeight.BOLD)),
             ],
             rows=[
@@ -400,6 +416,7 @@ def main(page: ft.Page) -> None:
                     cells=[
                         ft.DataCell(ft.Text("Accuracy")),
                         ft.DataCell(ft.Text(f"{val_m['accuracy'] * 100:.2f}%")),
+                        ft.DataCell(ft.Text(f"{cv_mean['accuracy'] * 100:.2f}% ± {cv_std['accuracy'] * 100:.2f}%")),
                         ft.DataCell(ft.Text(f"{test_m['accuracy'] * 100:.2f}%")),
                     ]
                 ),
@@ -407,6 +424,7 @@ def main(page: ft.Page) -> None:
                     cells=[
                         ft.DataCell(ft.Text("Precision (Churn=Yes)")),
                         ft.DataCell(ft.Text(f"{val_m['precision'] * 100:.2f}%")),
+                        ft.DataCell(ft.Text(f"{cv_mean['precision'] * 100:.2f}% ± {cv_std['precision'] * 100:.2f}%")),
                         ft.DataCell(ft.Text(f"{test_m['precision'] * 100:.2f}%")),
                     ]
                 ),
@@ -414,6 +432,7 @@ def main(page: ft.Page) -> None:
                     cells=[
                         ft.DataCell(ft.Text("Recall (Churn=Yes)")),
                         ft.DataCell(ft.Text(f"{val_m['recall'] * 100:.2f}%")),
+                        ft.DataCell(ft.Text(f"{cv_mean['recall'] * 100:.2f}% ± {cv_std['recall'] * 100:.2f}%")),
                         ft.DataCell(ft.Text(f"{test_m['recall'] * 100:.2f}%")),
                     ]
                 ),
@@ -421,6 +440,7 @@ def main(page: ft.Page) -> None:
                     cells=[
                         ft.DataCell(ft.Text("F1-Score")),
                         ft.DataCell(ft.Text(f"{val_m['f1'] * 100:.2f}%")),
+                        ft.DataCell(ft.Text(f"{cv_mean['f1'] * 100:.2f}% ± {cv_std['f1'] * 100:.2f}%")),
                         ft.DataCell(ft.Text(f"{test_m['f1'] * 100:.2f}%")),
                     ]
                 ),
@@ -428,7 +448,16 @@ def main(page: ft.Page) -> None:
                     cells=[
                         ft.DataCell(ft.Text("ROC-AUC")),
                         ft.DataCell(ft.Text(f"{val_m['roc_auc']:.4f}")),
+                        ft.DataCell(ft.Text(f"{cv_mean['roc_auc']:.4f} ± {cv_std['roc_auc']:.4f}")),
                         ft.DataCell(ft.Text(f"{test_m['roc_auc']:.4f}")),
+                    ]
+                ),
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text("PR-AUC (Avg Precision)", weight=ft.FontWeight.W_600)),
+                        ft.DataCell(ft.Text(f"{val_m['pr_auc']:.4f}", weight=ft.FontWeight.W_600)),
+                        ft.DataCell(ft.Text(f"{cv_mean['pr_auc']:.4f} ± {cv_std['pr_auc']:.4f}", weight=ft.FontWeight.W_600)),
+                        ft.DataCell(ft.Text(f"{test_m['pr_auc']:.4f}", weight=ft.FontWeight.W_600)),
                     ]
                 ),
             ],
@@ -559,11 +588,13 @@ def main(page: ft.Page) -> None:
                             ],
                         ),
                         ft.Text(
-                            f"Siêu tham số tốt nhất (chọn trên tập Validation): "
+                            f"Siêu tham số tốt nhất (chọn theo F1-Score trên Validation): "
                             f"n_estimators={best_p['n_estimators']}, "
                             f"max_depth={best_p['max_depth']}, "
                             f"min_samples_leaf={best_p['min_samples_leaf']}, "
-                            f"class_weight={best_p['class_weight']}",
+                            f"class_weight={best_p['class_weight']} | "
+                            f"Ngưỡng quyết định: {threshold:.2f} | "
+                            f"TotalCharges rỗng = {ds.get('total_charges_fill_value', 0.0)}",
                             size=13,
                             color=ft.Colors.GREY_800,
                         ),
