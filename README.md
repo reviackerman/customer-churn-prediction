@@ -6,7 +6,7 @@ Demo dự đoán khách hàng rời bỏ dịch vụ (Customer Churn) sử dụn
 
 - `data/WA_Fn-UseC_-Telco-Customer-Churn.csv`: Dữ liệu Telco Customer Churn.
 - `train_model.py`: Script tiền xử lý, chia Train/Validation/Test (80/10/10), chọn siêu tham số trên Validation, đánh giá trên Test và lưu model + metrics vào `artifacts/`.
-- `app.py`: Giao diện Flet gồm 2 tab:
+- `app.py`: Giao diện gồm 2 tab:
   1. **Dự đoán khách hàng**: Nhập thông tin khách hàng hoặc chọn mẫu thử từ tập Test để xem xác suất Churn.
   2. **Đánh giá mô hình**: Hiển thị tỷ lệ chia dữ liệu, Accuracy, Precision, Recall, F1, ROC-AUC, Confusion Matrix và Top 10 Feature Importances.
 
@@ -20,7 +20,7 @@ Demo dự đoán khách hàng rời bỏ dịch vụ (Customer Churn) sử dụn
    ```powershell
    python train_model.py
    ```
-3. Khởi chạy giao diện Flet:
+3. Khởi chạy ứng dụng:
    ```powershell
    python app.py
    ```
