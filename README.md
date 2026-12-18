@@ -14,7 +14,7 @@ Demo dự đoán khách hàng rời bỏ dịch vụ (Customer Churn) sử dụn
 
 1. Cài đặt các thư viện python cần thiết:
    ```powershell
-   pip install -r requirements.txt
+   python app.py
    ```
 2. Huấn luyện mô hình (tùy chọn — `app.py` tự động chạy nếu chưa có `artifacts/`):
    ```powershell
